@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>冬夜星愿</title>
+<style>*{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 95%,#663654,transparent 64%),#100e25;margin:0;display:grid;place-items:center;min-height:100dvh;color:#fff4f0;text-align:center;font:16px system-ui}form{width:min(320px,84vw)}b{font-size:50px;color:#ffdfab;text-shadow:0 0 28px #ffc389}h1{font:30px serif;letter-spacing:.25em}input,button{width:100%;border-radius:25px;border:1px solid #ffebec55;background:#ffe3f012;color:inherit;font:inherit;padding:13px 16px;text-align:center}button{color:#301a2f;background:#ffdce6;margin-top:14px;cursor:pointer}p{min-height:44px;color:#f2cddd;font-size:14px}</style>
+<form><b>✦</b><h1>冬夜星愿</h1><input aria-label="访问密码" type="password" placeholder="输入访问密码" required autocomplete="off"><button>点亮圣诞树</button><p role="status"></p></form>
+<script>
+const form=document.querySelector('form'),note=document.querySelector('p'),enc=new TextEncoder();
+async function read(name){
+const r=await fetch('./'+(name==='index.html'?'page':name.split('.')[0])+'.bin');if(!r.ok)throw Error('load');return new Uint8Array(await r.arrayBuffer())}
+form.onsubmit=async e=>{
+ e.preventDefault();if(form.busy)return;form.busy=true;
+ const urls=[];let unlocked=false;
+ try{
+  if(!crypto.subtle)throw Error('secure');
+  note.textContent='正在解锁…';
+  const page=await read('index.html'),material=await crypto.subtle.importKey('raw',enc.encode(form.querySelector('input').value.trim()),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:page.slice(0,16),iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['decrypt']);
+  const decrypt=(name,b)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(16,28),additionalData:enc.encode(name)},key,b.subarray(28));
+  let html=new TextDecoder().decode(await decrypt('index.html',page));unlocked=true;
+  const files=['love.mp4','hand_landmarker.task',...Array.from({length:15},(_,i)=>(i+1)+'.jpg')];let done=0;
+  note.textContent='正在加载星光…';
+  async function worker(){
+   while(files.length){let name=files.shift(),data=await decrypt(name,await read(name)),type=name.endsWith('jpg')?'image/jpeg':name.endsWith('mp4')?'video/mp4':'application/octet-stream';
+    const url=URL.createObjectURL(new Blob([data],{type}));urls.push(url);html=html.replaceAll('./'+name,url);
+    note.textContent='正在加载星光 '+(++done)+' / 17'
+   }
+  }
+  await Promise.all(Array.from({length:4},worker));form.reset();document.open();document.write(html);document.close()
+ }catch(err){urls.forEach(u=>URL.revokeObjectURL(u));note.textContent=err.name==='OperationError'&&!unlocked?'密码不正确，请重试':'加载失败，请用系统浏览器打开后重试';form.busy=false}
+}
+</script></html>
